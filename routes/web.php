@@ -1,7 +1,44 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Admin\DashboardController;
 
+// Home redirect
 Route::get('/', function () {
-    return view('welcome');
+    return redirect()->route('admin.login');
+});
+
+// Admin Auth
+Route::get('/admin/login', [DashboardController::class, 'loginForm'])->name('admin.login');
+Route::post('/admin/login', [DashboardController::class, 'login']);
+Route::post('/admin/logout', [DashboardController::class, 'logout'])->name('admin.logout');
+
+// Admin Protected Routes
+Route::middleware('auth')->prefix('admin')->group(function () {
+    // Dashboard
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('admin.dashboard');
+
+    // Users
+    Route::get('/users', [DashboardController::class, 'users'])->name('admin.users');
+    Route::get('/users/create', [DashboardController::class, 'userCreate'])->name('admin.users.create');
+    Route::post('/users', [DashboardController::class, 'userStore'])->name('admin.users.store');
+    Route::get('/users/{id}/edit', [DashboardController::class, 'userEdit'])->name('admin.users.edit');
+    Route::put('/users/{id}', [DashboardController::class, 'userUpdate'])->name('admin.users.update');
+    Route::delete('/users/{id}', [DashboardController::class, 'userDestroy'])->name('admin.users.destroy');
+
+    // Transactions
+    Route::get('/transactions', [DashboardController::class, 'transactions'])->name('admin.transactions');
+    Route::get('/transactions/{id}', [DashboardController::class, 'transactionShow'])->name('admin.transactions.show');
+    Route::put('/transactions/{id}', [DashboardController::class, 'transactionUpdate'])->name('admin.transactions.update');
+
+    // Packages
+    Route::get('/packages', [DashboardController::class, 'packages'])->name('admin.packages');
+    Route::get('/packages/create', [DashboardController::class, 'packageCreate'])->name('admin.packages.create');
+    Route::post('/packages', [DashboardController::class, 'packageStore'])->name('admin.packages.store');
+    Route::get('/packages/{id}/edit', [DashboardController::class, 'packageEdit'])->name('admin.packages.edit');
+    Route::put('/packages/{id}', [DashboardController::class, 'packageUpdate'])->name('admin.packages.update');
+    Route::delete('/packages/{id}', [DashboardController::class, 'packageDestroy'])->name('admin.packages.destroy');
+
+    // Reports
+    Route::get('/reports', [DashboardController::class, 'reports'])->name('admin.reports');
 });

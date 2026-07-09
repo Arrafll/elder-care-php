@@ -1,0 +1,89 @@
+version: '3.8'
+
+services:
+  # PHP-FPM Application Service
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: elderlycare_app
+    restart: unless-stopped
+    working_dir: /var/www/elderlycare
+    volumes:
+      - ./:/var/www/elderlycare
+      - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini
+    networks:
+      - elderlycare_network
+    depends_on:
+      - mysql
+      - redis
+
+  # Nginx Web Server
+  nginx:
+    image: nginx:alpine
+    container_name: elderlycare_nginx
+    restart: unless-stopped
+    ports:
+      - "8001:80"
+    volumes:
+      - ./:/var/www/elderlycare
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
+    networks:
+      - elderlycare_network
+    depends_on:
+      - app
+
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: elderlycare_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-elderlycare}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
+      MYSQL_USER: ${DB_USERNAME:-elderlycare}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-elderlycare}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - elderlycare_network
+
+  # Redis Cache
+  redis:
+    image: redis:alpine
+    container_name: elderlycare_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - elderlycare_network
+
+  # Laravel Queue Worker (optional - uncomment if using queues)
+  # queue:
+  #   build:
+  #     context: .
+  #     dockerfile: Dockerfile
+  #   container_name: elderlycare_queue
+  #   restart: unless-stopped
+  #   working_dir: /var/www/elderlycare
+  #   command: php artisan queue:work --sleep=3 --tries=3 --max-time=3600
+  #   volumes:
+  #     - ./:/var/www/elderlycare
+  #   networks:
+  #     - elderlycare_network
+  #   depends_on:
+  #     - app
+  #     - mysql
+  #     - redis
+
+networks:
+  elderlycare_network:
+    driver: bridge
+
+volumes:
+  mysql_data:
+    driver: local
+  redis_data:
+    driver: local
