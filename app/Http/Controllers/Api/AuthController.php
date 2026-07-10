@@ -13,7 +13,7 @@ use Illuminate\Validation\Rules\Password;
 class AuthController extends Controller
 {
     /**
-     * Register a new user
+     * Register a new user (customer only)
      */
     public function register(Request $request)
     {
@@ -22,7 +22,7 @@ class AuthController extends Controller
             'email' => 'required|string|email|max:255|unique:users',
             'phone' => 'nullable|string|max:20',
             'password' => ['required', 'confirmed', Password::min(8)],
-            'role' => 'required|in:family,caregiver',
+            'role' => 'sometimes|string|in:customer,caregiver,admin',
         ]);
 
         if ($validator->fails()) {
@@ -33,13 +33,23 @@ class AuthController extends Controller
             ], 422);
         }
 
+        // Only customers can self-register
+        $role = $request->input('role', 'customer');
+        if ($role !== 'customer') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Caregivers and admins must be registered through the admin portal',
+                'data' => null,
+            ], 422);
+        }
+
         try {
             $user = User::create([
                 'name' => $request->name,
                 'email' => $request->email,
                 'phone' => $request->phone,
                 'password' => $request->password,
-                'role' => $request->role,
+                'role' => 'customer',
             ]);
 
             $token = $user->createToken('auth_token')->plainTextToken;
@@ -48,7 +58,10 @@ class AuthController extends Controller
                 'success' => true,
                 'message' => 'Registration successful',
                 'data' => [
-                    'user' => $user,
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'role' => $user->role,
                     'token' => $token,
                     'token_type' => 'Bearer',
                 ],
@@ -63,7 +76,7 @@ class AuthController extends Controller
     }
 
     /**
-     * Login user
+     * Login user (all roles)
      */
     public function login(Request $request)
     {
@@ -104,7 +117,11 @@ class AuthController extends Controller
             'success' => true,
             'message' => 'Login successful',
             'data' => [
-                'user' => $user,
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => $user->phone,
+                'role' => $user->role,
                 'token' => $token,
                 'token_type' => 'Bearer',
             ],

@@ -43,9 +43,9 @@ class User extends Authenticatable
         return $this->role === 'admin';
     }
 
-    public function isFamily(): bool
+    public function isCustomer(): bool
     {
-        return $this->role === 'family';
+        return $this->role === 'customer';
     }
 
     public function isCaregiver(): bool
@@ -77,5 +77,15 @@ class User extends Authenticatable
     public function healthDataRecorded()
     {
         return $this->hasMany(HealthData::class, 'recorded_by');
+    }
+
+    public function caregiverTasks()
+    {
+        return $this->hasMany(CaregiverTask::class, 'caregiver_id');
+    }
+
+    public function assignedTasks()
+    {
+        return $this->hasMany(CaregiverTask::class, 'assigned_by');
     }
 }

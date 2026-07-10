@@ -60,8 +60,8 @@
                 <p class="text-sm text-gray-500">Active Users</p>
             </div>
             <div class="bg-blue-50 rounded-lg p-4">
-                <p class="text-2xl font-bold text-blue-600">{{ $userStats['family'] }}</p>
-                <p class="text-sm text-gray-500">Families</p>
+                <p class="text-2xl font-bold text-blue-600">{{ $userStats['customer'] }}</p>
+                <p class="text-sm text-gray-500">Customers</p>
             </div>
             <div class="bg-green-50 rounded-lg p-4">
                 <p class="text-2xl font-bold text-green-600">{{ $userStats['caregiver'] }}</p>

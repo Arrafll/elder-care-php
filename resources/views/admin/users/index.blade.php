@@ -11,7 +11,7 @@
             <select name="role" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none text-sm">
                 <option value="">All Roles</option>
                 <option value="admin" {{ request('role') === 'admin' ? 'selected' : '' }}>Admin</option>
-                <option value="family" {{ request('role') === 'family' ? 'selected' : '' }}>Family</option>
+                <option value="customer" {{ request('role') === 'customer' ? 'selected' : '' }}>Customer</option>
                 <option value="caregiver" {{ request('role') === 'caregiver' ? 'selected' : '' }}>Caregiver</option>
             </select>
             <button type="submit" class="px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 text-sm">Filter</button>
@@ -52,7 +52,7 @@
                 <td class="px-6 py-4">
                     <span class="px-2 py-1 text-xs font-medium rounded-full
                         {{ $user->role === 'admin' ? 'bg-red-100 text-red-700' : '' }}
-                        {{ $user->role === 'family' ? 'bg-blue-100 text-blue-700' : '' }}
+                        {{ $user->role === 'customer' ? 'bg-blue-100 text-blue-700' : '' }}
                         {{ $user->role === 'caregiver' ? 'bg-green-100 text-green-700' : '' }}">
                         {{ ucfirst($user->role) }}
                     </span>

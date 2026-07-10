@@ -39,6 +39,15 @@ Route::middleware('auth')->prefix('admin')->group(function () {
     Route::put('/packages/{id}', [DashboardController::class, 'packageUpdate'])->name('admin.packages.update');
     Route::delete('/packages/{id}', [DashboardController::class, 'packageDestroy'])->name('admin.packages.destroy');
 
+    // Caregiver Tasks
+    Route::get('/tasks', [DashboardController::class, 'tasks'])->name('admin.tasks');
+    Route::get('/tasks/create', [DashboardController::class, 'taskCreate'])->name('admin.tasks.create');
+    Route::post('/tasks', [DashboardController::class, 'taskStore'])->name('admin.tasks.store');
+    Route::get('/tasks/{id}', [DashboardController::class, 'taskShow'])->name('admin.tasks.show');
+    Route::get('/tasks/{id}/edit', [DashboardController::class, 'taskEdit'])->name('admin.tasks.edit');
+    Route::put('/tasks/{id}', [DashboardController::class, 'taskUpdate'])->name('admin.tasks.update');
+    Route::delete('/tasks/{id}', [DashboardController::class, 'taskDestroy'])->name('admin.tasks.destroy');
+
     // Reports
     Route::get('/reports', [DashboardController::class, 'reports'])->name('admin.reports');
 });

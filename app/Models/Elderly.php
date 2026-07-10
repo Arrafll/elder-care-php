@@ -66,6 +66,23 @@ class Elderly extends Model
         return $this->hasMany(Transaction::class);
     }
 
+    public function caregiverTasks()
+    {
+        return $this->hasMany(CaregiverTask::class);
+    }
+
+    public function assignedCaregivers()
+    {
+        return $this->hasManyThrough(
+            User::class,
+            CaregiverTask::class,
+            'elderly_id',
+            'id',
+            'id',
+            'caregiver_id'
+        )->distinct();
+    }
+
     // Accessors
     public function getAgeAttribute()
     {

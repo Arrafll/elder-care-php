@@ -15,6 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
         $middleware->alias([
             'admin' => \App\Http\Middleware\IsAdmin::class,
+            'caregiver' => \App\Http\Middleware\CaregiverOnly::class,
+            'customer' => \App\Http\Middleware\CustomerOnly::class,
         ]);
 
         $middleware->api(prepend: [

@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\VisitController;
 use App\Http\Controllers\Api\HealthDataController;
 use App\Http\Controllers\Api\TransactionController;
 use App\Http\Controllers\Api\AdminController;
+use App\Http\Controllers\Api\CaregiverController;
 
 /*
 |--------------------------------------------------------------------------
@@ -84,6 +85,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/users/{id}', [AdminController::class, 'userUpdate']);
         Route::delete('/users/{id}', [AdminController::class, 'userDestroy']);
 
+        // Caregiver Management
+        Route::post('/caregivers', [AdminController::class, 'registerCaregiver']);
+        Route::get('/caregivers', [AdminController::class, 'listCaregivers']);
+        Route::put('/caregivers/{id}', [AdminController::class, 'updateCaregiver']);
+        Route::delete('/caregivers/{id}', [AdminController::class, 'deleteCaregiver']);
+
         // Transaction Management
         Route::get('/transactions', [AdminController::class, 'transactionIndex']);
         Route::get('/transactions/{id}', [AdminController::class, 'transactionShow']);
@@ -95,9 +102,28 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/packages/{id}', [AdminController::class, 'packageUpdate']);
         Route::delete('/packages/{id}', [AdminController::class, 'packageDestroy']);
 
+        // Caregiver Task Management
+        Route::get('/tasks', [AdminController::class, 'taskIndex']);
+        Route::post('/tasks', [AdminController::class, 'taskStore']);
+        Route::get('/tasks/{id}', [AdminController::class, 'taskShow']);
+        Route::put('/tasks/{id}', [AdminController::class, 'taskUpdate']);
+        Route::delete('/tasks/{id}', [AdminController::class, 'taskDestroy']);
+
         // Reports
         Route::get('/reports/revenue', [AdminController::class, 'reportRevenue']);
         Route::get('/reports/users', [AdminController::class, 'reportUsers']);
         Route::get('/reports/subscriptions', [AdminController::class, 'reportSubscriptions']);
+    });
+
+    // ==========================================
+    // CAREGIVER ROUTES (Caregiver role required)
+    // ==========================================
+    Route::middleware('caregiver')->prefix('caregiver')->group(function () {
+        Route::get('/dashboard', [CaregiverController::class, 'dashboard']);
+        Route::get('/tasks', [CaregiverController::class, 'tasks']);
+        Route::get('/tasks/{id}', [CaregiverController::class, 'taskShow']);
+        Route::put('/tasks/{id}', [CaregiverController::class, 'taskUpdate']);
+        Route::get('/assigned-elderly', [CaregiverController::class, 'assignedElderly']);
+        Route::get('/elderly/{elderlyId}/tasks', [CaregiverController::class, 'elderlyTasks']);
     });
 });

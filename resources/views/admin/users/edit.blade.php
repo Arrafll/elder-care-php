@@ -32,7 +32,7 @@
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">Role *</label>
                     <select name="role" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none text-sm">
-                        <option value="family" {{ old('role', $user->role) === 'family' ? 'selected' : '' }}>Family</option>
+                        <option value="customer" {{ old('role', $user->role) === 'customer' ? 'selected' : '' }}>Customer</option>
                         <option value="caregiver" {{ old('role', $user->role) === 'caregiver' ? 'selected' : '' }}>Caregiver</option>
                         <option value="admin" {{ old('role', $user->role) === 'admin' ? 'selected' : '' }}>Admin</option>
                     </select>

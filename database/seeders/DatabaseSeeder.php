@@ -20,13 +20,13 @@ class DatabaseSeeder extends Seeder
             'is_active' => true,
         ]);
 
-        // Create Demo Family User
+        // Create Demo Customer User
         User::create([
-            'name' => 'John Family',
-            'email' => 'family@eldercare.com',
+            'name' => 'John Customer',
+            'email' => 'customer@eldercare.com',
             'phone' => '08123456780',
             'password' => 'password123',
-            'role' => 'family',
+            'role' => 'customer',
             'is_active' => true,
         ]);
 

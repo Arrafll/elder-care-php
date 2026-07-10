@@ -10,6 +10,7 @@ use App\Models\SubscriptionPackage;
 use App\Models\Transaction;
 use App\Models\Activity;
 use App\Models\Visit;
+use App\Models\CaregiverTask;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -29,7 +30,7 @@ class AdminController extends Controller
         try {
             $stats = [
                 'total_users' => User::count(),
-                'total_families' => User::where('role', 'family')->count(),
+                'total_customers' => User::where('role', 'customer')->count(),
                 'total_caregivers' => User::where('role', 'caregiver')->count(),
                 'total_elderly' => Elderly::count(),
                 'total_transactions' => Transaction::sum('amount'),
@@ -116,7 +117,7 @@ class AdminController extends Controller
             'email' => 'required|string|email|max:255|unique:users',
             'phone' => 'nullable|string|max:20',
             'password' => 'required|string|min:8',
-            'role' => 'required|in:admin,family,caregiver',
+            'role' => 'required|in:admin,customer,caregiver',
             'is_active' => 'nullable|boolean',
             'address' => 'nullable|string',
         ]);
@@ -187,7 +188,7 @@ class AdminController extends Controller
             'email' => 'sometimes|string|email|max:255|unique:users,email,' . $id,
             'phone' => 'nullable|string|max:20',
             'password' => 'nullable|string|min:8',
-            'role' => 'sometimes|in:admin,family,caregiver',
+            'role' => 'sometimes|in:admin,customer,caregiver',
             'is_active' => 'nullable|boolean',
             'address' => 'nullable|string',
         ]);
@@ -540,6 +541,454 @@ class AdminController extends Controller
     }
 
     // ==========================================
+    // CAREGIVER MANAGEMENT
+    // ==========================================
+
+    /**
+     * Register a new caregiver (admin only)
+     */
+    public function registerCaregiver(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|max:255',
+            'email' => 'required|string|email|max:255|unique:users',
+            'phone' => 'nullable|string|max:20',
+            'password' => 'required|string|min:8',
+            'specialization' => 'nullable|string|max:255',
+            'address' => 'nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation errors',
+                'data' => $validator->errors(),
+            ], 422);
+        }
+
+        try {
+            $user = User::create([
+                'name' => $request->name,
+                'email' => $request->email,
+                'phone' => $request->phone,
+                'password' => $request->password,
+                'role' => 'caregiver',
+                'is_active' => true,
+                'address' => $request->address,
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Caregiver registered successfully',
+                'data' => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'phone' => $user->phone,
+                    'role' => $user->role,
+                    'specialization' => $request->specialization,
+                    'created_at' => $user->created_at,
+                ],
+            ], 201);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to register caregiver',
+                'data' => null,
+            ], 500);
+        }
+    }
+
+    /**
+     * List all caregivers (admin only)
+     */
+    public function listCaregivers(Request $request)
+    {
+        try {
+            $query = User::where('role', 'caregiver');
+
+            if ($request->has('search')) {
+                $search = $request->search;
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                      ->orWhere('email', 'like', "%{$search}%")
+                      ->orWhere('phone', 'like', "%{$search}%");
+                });
+            }
+
+            if ($request->has('is_active')) {
+                $query->where('is_active', $request->boolean('is_active'));
+            }
+
+            $caregivers = $query->latest()->paginate($request->get('per_page', 15));
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Caregivers retrieved successfully',
+                'data' => $caregivers,
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to retrieve caregivers',
+                'data' => null,
+            ], 500);
+        }
+    }
+
+    /**
+     * Update caregiver information (admin only)
+     */
+    public function updateCaregiver(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'sometimes|string|max:255',
+            'email' => 'sometimes|string|email|max:255|unique:users,email,' . $id,
+            'phone' => 'nullable|string|max:20',
+            'password' => 'nullable|string|min:8',
+            'specialization' => 'nullable|string|max:255',
+            'is_active' => 'nullable|boolean',
+            'address' => 'nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation errors',
+                'data' => $validator->errors(),
+            ], 422);
+        }
+
+        try {
+            $user = User::where('role', 'caregiver')->findOrFail($id);
+
+            $data = $request->except(['password', 'specialization']);
+            if ($request->filled('password')) {
+                $data['password'] = $request->password;
+            }
+
+            $user->update($data);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Caregiver updated successfully',
+                'data' => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'phone' => $user->phone,
+                    'role' => $user->role,
+                    'specialization' => $request->specialization,
+                ],
+            ]);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Caregiver not found',
+                'data' => null,
+            ], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to update caregiver',
+                'data' => null,
+            ], 500);
+        }
+    }
+
+    /**
+     * Delete caregiver (admin only)
+     */
+    public function deleteCaregiver($id)
+    {
+        try {
+            $user = User::where('role', 'caregiver')->findOrFail($id);
+
+            $user->delete();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Caregiver removed successfully',
+                'data' => null,
+            ]);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Caregiver not found',
+                'data' => null,
+            ], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to remove caregiver',
+                'data' => null,
+            ], 500);
+        }
+    }
+
+    // ==========================================
+    // CAREGIVER TASK MANAGEMENT
+    // ==========================================
+
+    /**
+     * List all caregiver tasks (admin)
+     */
+    public function taskIndex(Request $request)
+    {
+        try {
+            $query = CaregiverTask::with(['caregiver', 'elderly', 'assignedBy']);
+
+            if ($request->has('status')) {
+                $query->where('status', $request->status);
+            }
+            if ($request->has('caregiver_id')) {
+                $query->where('caregiver_id', $request->caregiver_id);
+            }
+            if ($request->has('elderly_id')) {
+                $query->where('elderly_id', $request->elderly_id);
+            }
+            if ($request->has('task_type')) {
+                $query->where('task_type', $request->task_type);
+            }
+            if ($request->has('priority')) {
+                $query->where('priority', $request->priority);
+            }
+            if ($request->has('date_from')) {
+                $query->whereDate('scheduled_date', '>=', $request->date_from);
+            }
+            if ($request->has('date_to')) {
+                $query->whereDate('scheduled_date', '<=', $request->date_to);
+            }
+            if ($request->has('search')) {
+                $search = $request->search;
+                $query->where(function ($q) use ($search) {
+                    $q->where('title', 'like', "%{$search}%")
+                      ->orWhere('description', 'like', "%{$search}%");
+                });
+            }
+
+            $tasks = $query->latest()->paginate($request->get('per_page', 15));
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Tasks retrieved successfully',
+                'data' => $tasks,
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to retrieve tasks',
+                'data' => null,
+            ], 500);
+        }
+    }
+
+    /**
+     * Create/assign a task to a caregiver (admin)
+     */
+    public function taskStore(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'caregiver_id' => 'required|exists:users,id',
+            'elderly_id' => 'required|exists:elderlies,id',
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'task_type' => 'required|in:daily_care,medical,exercise,meal,hygiene,companionship,other',
+            'priority' => 'required|in:low,medium,high,urgent',
+            'scheduled_date' => 'required|date',
+            'scheduled_time' => 'nullable|date_format:H:i',
+            'due_date' => 'nullable|date|after_or_equal:scheduled_date',
+            'notes' => 'nullable|string',
+            'is_recurring' => 'nullable|boolean',
+            'recurrence_pattern' => 'nullable|in:daily,weekly,monthly',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation errors',
+                'data' => $validator->errors(),
+            ], 422);
+        }
+
+        // Verify caregiver role
+        $caregiver = User::findOrFail($request->caregiver_id);
+        if (!$caregiver->isCaregiver()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Selected user is not a caregiver',
+                'data' => null,
+            ], 422);
+        }
+
+        try {
+            $task = CaregiverTask::create([
+                'caregiver_id' => $request->caregiver_id,
+                'elderly_id' => $request->elderly_id,
+                'assigned_by' => auth()->id(),
+                'title' => $request->title,
+                'description' => $request->description,
+                'task_type' => $request->task_type,
+                'priority' => $request->priority,
+                'status' => 'pending',
+                'scheduled_date' => $request->scheduled_date,
+                'scheduled_time' => $request->scheduled_time,
+                'due_date' => $request->due_date,
+                'notes' => $request->notes,
+                'is_recurring' => $request->get('is_recurring', false),
+                'recurrence_pattern' => $request->recurrence_pattern,
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Task assigned successfully',
+                'data' => $task->load(['caregiver', 'elderly', 'assignedBy']),
+            ], 201);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to assign task',
+                'data' => null,
+            ], 500);
+        }
+    }
+
+    /**
+     * Show task detail (admin)
+     */
+    public function taskShow($id)
+    {
+        try {
+            $task = CaregiverTask::with(['caregiver', 'elderly', 'assignedBy'])
+                ->findOrFail($id);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Task details retrieved successfully',
+                'data' => $task,
+            ]);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Task not found',
+                'data' => null,
+            ], 404);
+        }
+    }
+
+    /**
+     * Update task (admin)
+     */
+    public function taskUpdate(Request $request, $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'caregiver_id' => 'sometimes|exists:users,id',
+            'elderly_id' => 'sometimes|exists:elderlies,id',
+            'title' => 'sometimes|string|max:255',
+            'description' => 'nullable|string',
+            'task_type' => 'sometimes|in:daily_care,medical,exercise,meal,hygiene,companionship,other',
+            'priority' => 'sometimes|in:low,medium,high,urgent',
+            'status' => 'sometimes|in:pending,in_progress,completed,cancelled',
+            'scheduled_date' => 'sometimes|date',
+            'scheduled_time' => 'nullable|date_format:H:i',
+            'due_date' => 'nullable|date',
+            'notes' => 'nullable|string',
+            'is_recurring' => 'nullable|boolean',
+            'recurrence_pattern' => 'nullable|in:daily,weekly,monthly',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation errors',
+                'data' => $validator->errors(),
+            ], 422);
+        }
+
+        try {
+            $task = CaregiverTask::findOrFail($id);
+
+            // If changing caregiver, verify role
+            if ($request->has('caregiver_id')) {
+                $caregiver = User::findOrFail($request->caregiver_id);
+                if (!$caregiver->isCaregiver()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Selected user is not a caregiver',
+                        'data' => null,
+                    ], 422);
+                }
+            }
+
+            $data = $request->only([
+                'caregiver_id', 'elderly_id', 'title', 'description',
+                'task_type', 'priority', 'status', 'scheduled_date',
+                'scheduled_time', 'due_date', 'notes', 'is_recurring',
+                'recurrence_pattern',
+            ]);
+
+            // Auto-set timestamps based on status changes
+            if ($request->has('status')) {
+                if ($request->status === 'in_progress' && !$task->started_at) {
+                    $data['started_at'] = now();
+                }
+                if ($request->status === 'completed' && !$task->completed_at) {
+                    $data['completed_at'] = now();
+                }
+            }
+
+            $task->update($data);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Task updated successfully',
+                'data' => $task->fresh()->load(['caregiver', 'elderly', 'assignedBy']),
+            ]);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Task not found',
+                'data' => null,
+            ], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to update task',
+                'data' => null,
+            ], 500);
+        }
+    }
+
+    /**
+     * Delete task (admin)
+     */
+    public function taskDestroy($id)
+    {
+        try {
+            $task = CaregiverTask::findOrFail($id);
+            $task->delete();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Task deleted successfully',
+                'data' => null,
+            ]);
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Task not found',
+                'data' => null,
+            ], 404);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to delete task',
+                'data' => null,
+            ], 500);
+        }
+    }
+
+    // ==========================================
     // REPORTS
     // ==========================================
 
@@ -596,7 +1045,7 @@ class AdminController extends Controller
                 'total_users' => User::count(),
                 'by_role' => [
                     'admin' => User::where('role', 'admin')->count(),
-                    'family' => User::where('role', 'family')->count(),
+                    'customer' => User::where('role', 'customer')->count(),
                     'caregiver' => User::where('role', 'caregiver')->count(),
                 ],
                 'active_users' => User::where('is_active', true)->count(),

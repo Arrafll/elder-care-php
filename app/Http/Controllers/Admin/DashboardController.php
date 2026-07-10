@@ -10,6 +10,7 @@ use App\Models\SubscriptionPackage;
 use App\Models\Transaction;
 use App\Models\Visit;
 use App\Models\Activity;
+use App\Models\CaregiverTask;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -70,7 +71,7 @@ class DashboardController extends Controller
     {
         $stats = [
             'total_users' => User::count(),
-            'total_families' => User::where('role', 'family')->count(),
+            'total_customers' => User::where('role', 'customer')->count(),
             'total_caregivers' => User::where('role', 'caregiver')->count(),
             'total_elderly' => Elderly::count(),
             'total_revenue' => Transaction::where('status', 'completed')->sum('amount'),
@@ -128,7 +129,7 @@ class DashboardController extends Controller
             'email' => 'required|email|unique:users',
             'phone' => 'nullable|string|max:20',
             'password' => 'required|string|min:8',
-            'role' => 'required|in:admin,family,caregiver',
+            'role' => 'required|in:admin,customer,caregiver',
         ]);
 
         User::create([
@@ -158,7 +159,7 @@ class DashboardController extends Controller
             'email' => 'required|email|unique:users,email,' . $id,
             'phone' => 'nullable|string|max:20',
             'password' => 'nullable|string|min:8',
-            'role' => 'required|in:admin,family,caregiver',
+            'role' => 'required|in:admin,customer,caregiver',
             'is_active' => 'nullable|boolean',
         ]);
 
@@ -308,6 +309,158 @@ class DashboardController extends Controller
     }
 
     // ==========================================
+    // CAREGIVER TASK MANAGEMENT
+    // ==========================================
+
+    public function tasks(Request $request)
+    {
+        $query = CaregiverTask::with(['caregiver', 'elderly', 'assignedBy']);
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+        if ($request->filled('caregiver_id')) {
+            $query->where('caregiver_id', $request->caregiver_id);
+        }
+        if ($request->filled('priority')) {
+            $query->where('priority', $request->priority);
+        }
+        if ($request->filled('task_type')) {
+            $query->where('task_type', $request->task_type);
+        }
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                  ->orWhere('description', 'like', "%{$search}%");
+            });
+        }
+
+        $tasks = $query->latest()->paginate(15);
+        $caregivers = User::where('role', 'caregiver')->where('is_active', true)->get();
+
+        $taskStats = [
+            'total' => CaregiverTask::count(),
+            'pending' => CaregiverTask::where('status', 'pending')->count(),
+            'in_progress' => CaregiverTask::where('status', 'in_progress')->count(),
+            'completed' => CaregiverTask::where('status', 'completed')->count(),
+        ];
+
+        return view('admin.tasks.index', compact('tasks', 'caregivers', 'taskStats'));
+    }
+
+    public function taskCreate()
+    {
+        $caregivers = User::where('role', 'caregiver')->where('is_active', true)->get();
+        $elderly = Elderly::where('is_active', true)->get();
+        return view('admin.tasks.create', compact('caregivers', 'elderly'));
+    }
+
+    public function taskStore(Request $request)
+    {
+        $request->validate([
+            'caregiver_id' => 'required|exists:users,id',
+            'elderly_id' => 'required|exists:elderlies,id',
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'task_type' => 'required|in:daily_care,medical,exercise,meal,hygiene,companionship,other',
+            'priority' => 'required|in:low,medium,high,urgent',
+            'scheduled_date' => 'required|date',
+            'scheduled_time' => 'nullable',
+            'due_date' => 'nullable|date|after_or_equal:scheduled_date',
+            'notes' => 'nullable|string',
+            'is_recurring' => 'nullable|boolean',
+            'recurrence_pattern' => 'nullable|in:daily,weekly,monthly',
+        ]);
+
+        // Verify caregiver role
+        $caregiver = User::findOrFail($request->caregiver_id);
+        if (!$caregiver->isCaregiver()) {
+            return back()->with('error', 'Selected user is not a caregiver.')->withInput();
+        }
+
+        CaregiverTask::create([
+            'caregiver_id' => $request->caregiver_id,
+            'elderly_id' => $request->elderly_id,
+            'assigned_by' => Auth::id(),
+            'title' => $request->title,
+            'description' => $request->description,
+            'task_type' => $request->task_type,
+            'priority' => $request->priority,
+            'status' => 'pending',
+            'scheduled_date' => $request->scheduled_date,
+            'scheduled_time' => $request->scheduled_time,
+            'due_date' => $request->due_date,
+            'notes' => $request->notes,
+            'is_recurring' => $request->has('is_recurring'),
+            'recurrence_pattern' => $request->recurrence_pattern,
+        ]);
+
+        return redirect()->route('admin.tasks')->with('success', 'Task assigned successfully.');
+    }
+
+    public function taskShow($id)
+    {
+        $task = CaregiverTask::with(['caregiver', 'elderly', 'assignedBy'])->findOrFail($id);
+        return view('admin.tasks.show', compact('task'));
+    }
+
+    public function taskEdit($id)
+    {
+        $task = CaregiverTask::findOrFail($id);
+        $caregivers = User::where('role', 'caregiver')->where('is_active', true)->get();
+        $elderly = Elderly::where('is_active', true)->get();
+        return view('admin.tasks.edit', compact('task', 'caregivers', 'elderly'));
+    }
+
+    public function taskUpdate(Request $request, $id)
+    {
+        $task = CaregiverTask::findOrFail($id);
+
+        $request->validate([
+            'caregiver_id' => 'required|exists:users,id',
+            'elderly_id' => 'required|exists:elderlies,id',
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'task_type' => 'required|in:daily_care,medical,exercise,meal,hygiene,companionship,other',
+            'priority' => 'required|in:low,medium,high,urgent',
+            'status' => 'required|in:pending,in_progress,completed,cancelled',
+            'scheduled_date' => 'required|date',
+            'scheduled_time' => 'nullable',
+            'due_date' => 'nullable|date',
+            'notes' => 'nullable|string',
+            'is_recurring' => 'nullable|boolean',
+            'recurrence_pattern' => 'nullable|in:daily,weekly,monthly',
+        ]);
+
+        $data = $request->only([
+            'caregiver_id', 'elderly_id', 'title', 'description',
+            'task_type', 'priority', 'status', 'scheduled_date',
+            'scheduled_time', 'due_date', 'notes', 'recurrence_pattern',
+        ]);
+        $data['is_recurring'] = $request->has('is_recurring');
+
+        // Auto-set timestamps
+        if ($request->status === 'in_progress' && !$task->started_at) {
+            $data['started_at'] = now();
+        }
+        if ($request->status === 'completed' && !$task->completed_at) {
+            $data['completed_at'] = now();
+        }
+
+        $task->update($data);
+
+        return redirect()->route('admin.tasks')->with('success', 'Task updated successfully.');
+    }
+
+    public function taskDestroy($id)
+    {
+        $task = CaregiverTask::findOrFail($id);
+        $task->delete();
+        return redirect()->route('admin.tasks')->with('success', 'Task deleted successfully.');
+    }
+
+    // ==========================================
     // REPORTS
     // ==========================================
 
@@ -336,7 +489,7 @@ class DashboardController extends Controller
         $userStats = [
             'total' => User::count(),
             'admin' => User::where('role', 'admin')->count(),
-            'family' => User::where('role', 'family')->count(),
+            'customer' => User::where('role', 'customer')->count(),
             'caregiver' => User::where('role', 'caregiver')->count(),
             'active' => User::where('is_active', true)->count(),
             'new_this_month' => User::whereMonth('created_at', now()->month)->whereYear('created_at', now()->year)->count(),
