@@ -1,17 +1,28 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\Admin\DashboardController;
 
-// Home redirect
+// Home redirect - send authenticated admins to dashboard, guests to login
 Route::get('/', function () {
+    if (Auth::check() && Auth::user()->isAdmin()) {
+        return redirect()->route('admin.dashboard');
+    }
     return redirect()->route('admin.login');
 });
+
+// Alias the default "login" route name Laravel expects for the auth
+// middleware, so redirects and helpers like route('login') work correctly.
+Route::get('/login', function () {
+    return redirect()->route('admin.login');
+})->name('login');
 
 // Admin Auth
 Route::get('/admin/login', [DashboardController::class, 'loginForm'])->name('admin.login');
 Route::post('/admin/login', [DashboardController::class, 'login']);
 Route::post('/admin/logout', [DashboardController::class, 'logout'])->name('admin.logout');
+
 
 // Admin Protected Routes
 Route::middleware('auth')->prefix('admin')->group(function () {
